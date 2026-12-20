@@ -7,8 +7,8 @@
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#0f172a" />
   <link rel="apple-touch-icon" href="icon-192.png" />
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" onerror="this.onerror=null;this.src='https://unpkg.com/@supabase/supabase-js@2';"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" onerror="this.onerror=null;this.src='https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js';"></script>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -671,6 +671,10 @@
     // when Row Level Security is enabled on the table (SQL supplied separately).
     const SUPABASE_URL = 'https://joftxtcnlskdqbovughs.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_1NNdfJrj99t7KiloIBeZ9A_xMOJy5Y0';
+    if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+      document.body.insertAdjacentHTML('afterbegin', '<div style="padding:14px;background:#fee2e2;color:#991b1b;text-align:center;font-weight:600">SmartAccount could not load its secure login service. Please check your internet connection and reload this page.</div>');
+      throw new Error('Supabase library failed to load from both CDNs.');
+    }
     const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     let cloudReady = false;
     let cloudSaveTimer = null;

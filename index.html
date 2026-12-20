@@ -7,6 +7,7 @@
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#0f172a" />
   <link rel="apple-touch-icon" href="icon-192.png" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     :root {
@@ -187,7 +188,7 @@
       <!-- Login Form -->
       <form id="loginForm" onsubmit="handleLogin(event)">
         <div class="form-group">
-          <label>Email or Username</label>
+          <label>Email Address</label>
           <input type="text" id="loginUser" required placeholder="you@example.com" />
         </div>
         <div class="form-group">
@@ -208,13 +209,13 @@
           <input type="text" id="regName" required placeholder="Your Name" />
         </div>
         <div class="form-group">
-          <label>Email or Username</label>
+          <label>Email Address</label>
           <input type="text" id="regUser" required placeholder="you@example.com" />
         </div>
         <div class="form-group">
-          <label>Password (min 4 characters)</label>
+          <label>Password (minimum 6 characters)</label>
           <div class="pwd-wrap">
-            <input type="password" id="regPwd" minlength="4" required placeholder="••••" />
+            <input type="password" id="regPwd" minlength="6" required placeholder="••••" />
             <button type="button" class="pwd-toggle" onclick="togglePwd('regPwd', this)">Show</button>
           </div>
         </div>
@@ -239,7 +240,7 @@
         <div id="recStep1">
           <div class="info-banner">Enter your registered email or username to recover your password.</div>
           <div class="form-group">
-            <label>Email or Username</label>
+            <label>Email Address</label>
             <input type="text" id="recUser" placeholder="you@example.com" />
           </div>
           <button type="button" class="btn btn-primary" onclick="lookupRecoveryAccount()">Continue</button>
@@ -269,7 +270,7 @@
         <button type="button" class="demo-link" style="margin-top:10px;" onclick="switchAuthTab('login')">← Back to Log In</button>
       </form>
 
-      <button type="button" class="demo-link" onclick="loginDemo()">Try Demo Account (demo@smartaccount.app / 1234)</button>
+      <button type="button" class="demo-link" onclick="loginDemo()">Cloud accounts use your own email address</button>
     </div>
   </div>
 
@@ -666,6 +667,16 @@
   </div>
 
   <script>
+    // Supabase cloud configuration. The publishable key is safe to use in a browser
+    // when Row Level Security is enabled on the table (SQL supplied separately).
+    const SUPABASE_URL = 'https://joftxtcnlskdqbovughs.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_1NNdfJrj99t7KiloIBeZ9A_xMOJy5Y0';
+    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    let cloudReady = false;
+    let cloudSaveTimer = null;
+    let cloudLoading = false;
+    let cloudSyncError = '';
+
     const USERS_KEY = 'smartaccount_users_v1';
     const SESSION_KEY = 'smartaccount_session_v1';
     const MAIN_CATEGORIES = {
@@ -731,13 +742,7 @@
       });
     }
 
-    // Auth Logic
-    function getUsers() {
-      try { return JSON.parse(lsGet(USERS_KEY, '{}')); } catch { return {}; }
-    }
-    function saveUsers(users) {
-      lsSet(USERS_KEY, JSON.stringify(users));
-    }
+    // Supabase Authentication + per-user cloud data
     function clearAuthMessages() {
       document.getElementById('authError').classList.add('hidden');
       document.getElementById('authSuccess').classList.add('hidden');
@@ -752,60 +757,31 @@
     }
     function showRecoveryForm() {
       clearAuthMessages();
-      recoveryTargetUser = null;
       document.getElementById('loginForm').classList.add('hidden');
       document.getElementById('registerForm').classList.add('hidden');
       document.getElementById('recoveryForm').classList.remove('hidden');
       document.getElementById('recStep1').classList.remove('hidden');
       document.getElementById('recStep2').classList.add('hidden');
       document.getElementById('recUser').value = document.getElementById('loginUser').value.trim();
-      document.getElementById('recAnswer').value = '';
-      document.getElementById('recNewPwd').value = '';
-      document.getElementById('recConfirmPwd').value = '';
+      document.getElementById('recUser').type = 'email';
+      document.getElementById('recUser').placeholder = 'you@example.com';
+      document.getElementById('recStep1').querySelector('.info-banner').textContent =
+        'Enter your registered email address. Supabase will send you a secure password reset link.';
+      document.getElementById('recStep2').classList.add('hidden');
     }
-    function lookupRecoveryAccount() {
+    async function lookupRecoveryAccount() {
       clearAuthMessages();
-      const user = document.getElementById('recUser').value.trim().toLowerCase();
-      const users = getUsers();
-      if (!user || !users[user]) {
-        return showAuthError('No account found with that email or username.');
-      }
-      recoveryTargetUser = user;
-      const u = users[user];
-      if (u.secQ && u.secA) {
-        document.getElementById('recQuestionText').textContent = 'Security Question: ' + u.secQ;
-        document.getElementById('recAnswerLabel').textContent = 'Security Answer';
-      } else {
-        document.getElementById('recQuestionText').textContent = 'Verify your identity by entering your registered Full Name.';
-        document.getElementById('recAnswerLabel').textContent = 'Registered Full Name';
-      }
-      document.getElementById('recStep1').classList.add('hidden');
-      document.getElementById('recStep2').classList.remove('hidden');
+      const email = document.getElementById('recUser').value.trim().toLowerCase();
+      if (!email) return showAuthError('Enter your registered email address.');
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: window.location.origin + window.location.pathname
+      });
+      if (error) return showAuthError(error.message);
+      showAuthSuccess('Password reset email sent. Open the link in your email to reset your password.');
     }
-    function handleRecoverySubmit(e) {
+    async function handleRecoverySubmit(e) {
       e.preventDefault();
-      clearAuthMessages();
-      const users = getUsers();
-      const u = users[recoveryTargetUser];
-      if (!u) return showAuthError('Account not found.');
-      const ans = document.getElementById('recAnswer').value.trim().toLowerCase();
-      const newPwd = document.getElementById('recNewPwd').value;
-      const confirmPwd = document.getElementById('recConfirmPwd').value;
-
-      if (u.secQ && u.secA) {
-        if (ans !== u.secA.toLowerCase()) return showAuthError('Incorrect security answer.');
-      } else {
-        if (ans !== (u.name || '').trim().toLowerCase()) return showAuthError('Full name does not match our records.');
-      }
-      if (newPwd.length < 4) return showAuthError('Password must be at least 4 characters.');
-      if (newPwd !== confirmPwd) return showAuthError('Passwords do not match.');
-
-      u.pwd = newPwd;
-      users[recoveryTargetUser] = u;
-      saveUsers(users);
-      switchAuthTab('login');
-      document.getElementById('loginUser').value = recoveryTargetUser;
-      showAuthSuccess('Password updated! You can now log in with your new password.');
+      showAuthError('Use the secure password reset link sent to your email.');
     }
     function togglePwd(id, btn) {
       const inp = document.getElementById(id);
@@ -823,67 +799,134 @@
       el.textContent = msg;
       el.classList.remove('hidden');
     }
-    function handleRegister(e) {
+    async function handleRegister(e) {
       e.preventDefault();
       clearAuthMessages();
       const name = document.getElementById('regName').value.trim();
-      const user = document.getElementById('regUser').value.trim().toLowerCase();
-      const pwd = document.getElementById('regPwd').value;
-      const secQ = document.getElementById('regSecQ').value;
-      const secA = document.getElementById('regSecA').value.trim();
-      const users = getUsers();
-      if (users[user]) return showAuthError('Account already exists. Please log in.');
-      users[user] = { name, user, pwd, secQ, secA };
-      saveUsers(users);
-      startSession(users[user]);
+      const email = document.getElementById('regUser').value.trim().toLowerCase();
+      const password = document.getElementById('regPwd').value;
+      if (password.length < 6) return showAuthError('Password must be at least 6 characters.');
+      const { data, error } = await supabase.auth.signUp({
+        email, password, options: { data: { full_name: name } }
+      });
+      if (error) return showAuthError(error.message);
+      if (data.session) {
+        await startSession(data.session.user);
+      } else {
+        showAuthSuccess('Account created. Check your email to confirm your address, then log in.');
+        switchAuthTab('login');
+        document.getElementById('loginUser').value = email;
+      }
     }
-    function handleLogin(e) {
+    async function handleLogin(e) {
       e.preventDefault();
       clearAuthMessages();
-      const user = document.getElementById('loginUser').value.trim().toLowerCase();
-      const pwd = document.getElementById('loginPwd').value;
-      const users = getUsers();
-      if (!users[user] || users[user].pwd !== pwd) {
-        return showAuthError('Invalid credentials.');
-      }
-      startSession(users[user]);
+      const email = document.getElementById('loginUser').value.trim().toLowerCase();
+      const password = document.getElementById('loginPwd').value;
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) return showAuthError(error.message);
+      await startSession(data.user);
     }
     function loginDemo() {
-      const users = getUsers();
-      if (!users['demo@smartaccount.app']) {
-        users['demo@smartaccount.app'] = {
-          name: 'Demo User',
-          user: 'demo@smartaccount.app',
-          pwd: '1234',
-          secQ: 'What is your favorite city?',
-          secA: 'demo'
-        };
-        saveUsers(users);
-      }
-      startSession(users['demo@smartaccount.app']);
+      showAuthError('Demo/local accounts are disabled in cloud-login mode. Register with your email address.');
     }
-    function startSession(userObj, isRestore = false) {
-      const users = getUsers();
-      currentUser = users[userObj.user] || userObj;
+    async function startSession(authUser, isRestore = false) {
+      currentUser = {
+        id: authUser.id,
+        user: authUser.email,
+        email: authUser.email,
+        name: authUser.user_metadata?.full_name || authUser.email
+      };
       lsSet(SESSION_KEY, JSON.stringify(currentUser));
       document.getElementById('authView').classList.add('hidden');
       document.getElementById('appView').classList.remove('hidden');
-      document.getElementById('signedUserLabel').textContent = 'Signed in as ' + (currentUser.name || currentUser.user);
+      document.getElementById('signedUserLabel').textContent = 'Signed in as ' + currentUser.name;
       document.getElementById('entryDate').value = todayDmy();
+      cloudReady = false;
+      await loadCloudData();
       populateSubcategorySelect(document.getElementById('entryCategory').value);
       updateAppLockButton();
       renderApp();
-      if (isRestore && isAppLockEnabled()) {
-        lockAppNow();
-      }
+      if (isRestore && isAppLockEnabled()) lockAppNow();
+      showToast(cloudSyncError || 'Cloud data loaded.', cloudSyncError ? 'error' : 'success');
     }
-    function logout() {
+    async function logout() {
+      cloudReady = false;
       currentUser = null;
       lsRemove(SESSION_KEY);
+      await supabase.auth.signOut();
       document.getElementById('appLockOverlay').classList.add('hidden');
       document.getElementById('appView').classList.add('hidden');
       document.getElementById('authView').classList.remove('hidden');
     }
+    async function verifyAccountPassword(password) {
+      if (!currentUser?.email) return false;
+      const { error } = await supabase.auth.signInWithPassword({ email: currentUser.email, password });
+      return !error;
+    }
+    async function loadCloudData() {
+      if (!currentUser?.id) return;
+      cloudLoading = true;
+      cloudSyncError = '';
+      try {
+        const { data, error } = await supabase.from('smartaccount_data')
+          .select('payload').eq('user_id', currentUser.id).maybeSingle();
+        if (error) throw error;
+        if (data?.payload) {
+          const payload = data.payload;
+          if (Array.isArray(payload.entries)) saveEntriesLocal(payload.entries);
+          if (payload.subcategories && typeof payload.subcategories === 'object') saveSubcategoriesLocal(payload.subcategories);
+        } else {
+          // First sign-in: migrate this browser's existing ledger into the cloud.
+          await saveCloudDataNow();
+        }
+        cloudReady = true;
+      } catch (err) {
+        cloudSyncError = 'Cloud sync error: ' + (err.message || 'Could not load data.');
+        cloudReady = false;
+      } finally {
+        cloudLoading = false;
+      }
+    }
+    function scheduleCloudSave() {
+      if (!cloudReady || cloudLoading || !currentUser?.id) return;
+      clearTimeout(cloudSaveTimer);
+      cloudSaveTimer = setTimeout(saveCloudDataNow, 700);
+    }
+    async function saveCloudDataNow() {
+      if (!cloudReady && !cloudLoading) return;
+      if (!currentUser?.id) return;
+      const payload = {
+        entries: getEntries(),
+        subcategories: getSubcategories()
+      };
+      const { error } = await supabase.from('smartaccount_data').upsert({
+        user_id: currentUser.id, payload, updated_at: new Date().toISOString()
+      }, { onConflict: 'user_id' });
+      if (error) {
+        cloudSyncError = 'Cloud save failed: ' + error.message;
+        showToast(cloudSyncError, 'error');
+      } else {
+        cloudSyncError = '';
+      }
+    }
+    function saveEntriesLocal(entries) {
+      lsSet(ledgerKey(), JSON.stringify(entries));
+    }
+    function saveSubcategoriesLocal(subcats) {
+      lsSet(subcatsKey(), JSON.stringify(subcats));
+    }
+    supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        const newPassword = prompt('Enter your new password (minimum 6 characters):');
+        if (newPassword && newPassword.length >= 6) {
+          supabase.auth.updateUser({ password: newPassword }).then(({ error }) => {
+            if (error) alert(error.message);
+            else alert('Password updated. Please log in again.');
+          });
+        }
+      }
+    });
 
     // App Lock Logic
     function appLockKey() {
@@ -930,13 +973,13 @@
       closeAppLockModal();
       showToast('App Lock enabled.', 'success');
     }
-    function disableAppLock(e) {
+    async function disableAppLock(e) {
       e.preventDefault();
       document.getElementById('appLockError').classList.add('hidden');
       const val = document.getElementById('disablePinInput').value;
       const pin = getAppLockPin();
-      if (val !== pin && val !== currentUser.pwd) {
-        return showAppLockError('Incorrect PIN or account password.');
+      if (val !== pin) {
+        return showAppLockError('Incorrect App Lock PIN.');
       }
       lsRemove(appLockKey());
       updateAppLockButton();
@@ -968,13 +1011,13 @@
         document.getElementById('unlockModeToggle').textContent = 'Forgot PIN? Use Account Password';
       }
     }
-    function handleUnlock(e) {
+    async function handleUnlock(e) {
       e.preventDefault();
       const val = document.getElementById('unlockPinInput').value;
       const errEl = document.getElementById('unlockError');
       errEl.classList.add('hidden');
       if (unlockUsingAccountPwd) {
-        if (!currentUser || val !== currentUser.pwd) {
+        if (!currentUser || !(await verifyAccountPassword(val))) {
           errEl.textContent = 'Incorrect account password.';
           errEl.classList.remove('hidden');
           return;
@@ -1020,6 +1063,7 @@
     }
     function saveSubcategories(subcats) {
       lsSet(subcatsKey(), JSON.stringify(subcats));
+      scheduleCloudSave();
     }
     function populateSubcategorySelect(category, selectedVal = '') {
       const sel = document.getElementById('entrySubCategory');
@@ -1205,6 +1249,7 @@
     }
     function saveEntries(entries) {
       lsSet(ledgerKey(), JSON.stringify(entries));
+      scheduleCloudSave();
     }
 
     function addEntry(e) {
@@ -1452,12 +1497,12 @@
     function closeClearAllModal() {
       document.getElementById('clearAllModal').classList.add('hidden');
     }
-    function confirmClearAll(e) {
+    async function confirmClearAll(e) {
       e.preventDefault();
       const pwd = document.getElementById('clearAllPwd').value;
       const errEl = document.getElementById('clearAllError');
       errEl.classList.add('hidden');
-      if (!currentUser || pwd !== currentUser.pwd) {
+      if (!currentUser || !(await verifyAccountPassword(pwd))) {
         errEl.textContent = 'Incorrect password. Please enter your account password to clear all entries.';
         errEl.classList.remove('hidden');
         return;
@@ -1778,10 +1823,12 @@
     }
 
     // Init
-    (function init() {
-      const saved = lsGet(SESSION_KEY);
-      if (saved) {
-        try { startSession(JSON.parse(saved), true); } catch {}
+    (async function init() {
+      const { data } = await supabase.auth.getSession();
+      if (data?.session?.user) {
+        await startSession(data.session.user, true);
+      } else {
+        lsRemove(SESSION_KEY);
       }
     })();
   </script>

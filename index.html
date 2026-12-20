@@ -1,0 +1,1789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmartAccount</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --primary: #0f172a;
+      --primary-hover: #1e293b;
+      --accent: #2563eb;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --income: #16a34a;
+      --expense: #dc2626;
+      --liability: #7c3aed;
+      --asset: #0d9488;
+      --radius: 12px;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); line-height: 1.5; padding-bottom: 40px; }
+    .hidden { display: none !important; }
+
+    /* Auth Screen */
+    .auth-wrapper { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .auth-card { background: var(--surface); width: 100%; max-width: 420px; border-radius: 16px; padding: 28px 24px; box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08); }
+    .brand-logo { width: 48px; height: 48px; background: var(--primary); color: #fff; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 22px; margin: 0 auto 12px; }
+    .auth-title { text-align: center; font-size: 22px; font-weight: 700; }
+    .auth-sub { text-align: center; font-size: 13px; color: var(--muted); margin-bottom: 20px; }
+    .tabs { display: grid; grid-template-columns: 1fr 1fr; background: var(--bg); padding: 4px; border-radius: 10px; margin-bottom: 18px; }
+    .tab-btn { border: none; background: transparent; padding: 8px; border-radius: 8px; font-weight: 600; font-size: 14px; color: var(--muted); cursor: pointer; }
+    .tab-btn.active { background: var(--surface); color: var(--primary); box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+
+    .form-group { margin-bottom: 14px; }
+    label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+    input, select { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; background: #fff; color: var(--text); outline: none; }
+    input:focus, select:focus { border-color: var(--accent); }
+    .pwd-wrap { position: relative; }
+    .pwd-toggle { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; font-size: 12px; font-weight: 600; color: var(--accent); cursor: pointer; }
+
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 16px; border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; transition: 0.15s; }
+    .btn-primary { background: var(--primary); color: #fff; width: 100%; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+    .btn-sm { padding: 6px 10px; font-size: 12px; }
+    .btn-danger { background: #fee2e2; color: #b91c1c; }
+    .demo-link { display: block; width: 100%; text-align: center; margin-top: 14px; background: none; border: none; color: var(--accent); font-size: 13px; font-weight: 600; cursor: pointer; }
+    .error-msg { color: var(--expense); font-size: 12px; margin-bottom: 10px; text-align: center; }
+
+    /* App Header */
+    header { background: var(--primary); color: #fff; padding: 14px 16px; position: sticky; top: 0; z-index: 20; }
+    .header-inner { max-width: 960px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .header-brand { display: flex; align-items: center; gap: 10px; }
+    .header-badge { width: 34px; height: 34px; background: var(--accent); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: 800; }
+    .header-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    .header-btn { background: rgba(255,255,255,0.12); color: #fff; border: none; padding: 6px 10px; border-radius: 7px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .header-btn:hover { background: rgba(255,255,255,0.2); }
+
+    /* Main Container */
+    .container { max-width: 960px; margin: 16px auto; padding: 0 14px; display: grid; gap: 16px; }
+    .card { background: var(--surface); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); }
+    .card-title { font-size: 15px; font-weight: 700; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; }
+
+    /* Net Position Banner */
+    .net-banner { background: linear-gradient(135deg, #0f172a, #1e293b); color: #fff; border-radius: var(--radius); padding: 18px; }
+    .net-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .live-pill { background: rgba(22, 163, 74, 0.25); color: #86efac; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; }
+    .net-amount { font-size: 30px; font-weight: 800; letter-spacing: -0.5px; }
+    .net-formula { font-size: 12px; color: #cbd5e1; margin-top: 4px; }
+
+    /* Summary Grid */
+    .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; }
+    .stat-box { background: var(--surface); border-radius: var(--radius); padding: 12px 14px; box-shadow: var(--shadow); border-left: 4px solid var(--border); }
+    .stat-box.income { border-left-color: var(--income); }
+    .stat-box.expense { border-left-color: var(--expense); }
+    .stat-box.asset { border-left-color: var(--asset); }
+    .stat-box.liability { border-left-color: var(--liability); }
+    .stat-label { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; }
+    .stat-val { font-size: 18px; font-weight: 800; margin-top: 2px; }
+    .stat-sub { font-size: 11px; color: var(--muted); }
+
+    /* Entry Form */
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+
+    /* Filters & Entries */
+    .filter-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .chip { border: 1px solid var(--border); background: #fff; color: var(--muted); padding: 5px 11px; border-radius: 99px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .entry-list { display: flex; flex-direction: column; gap: 8px; }
+    .entry-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 12px; border: 1px solid var(--border); border-radius: 10px; background: #fff; }
+    .entry-item.settled { opacity: 0.65; background: #f8fafc; }
+    .entry-left { min-width: 0; flex: 1; }
+    .entry-desc { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .entry-meta { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 2px; }
+    .cat-tag { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; text-transform: capitalize; }
+    .cat-income { background: #dcfce7; color: #15803d; }
+    .cat-expense { background: #fee2e2; color: #b91c1c; }
+    .cat-asset { background: #ccfbf1; color: #0f766e; }
+    .cat-liability { background: #f3e8ff; color: #6d28d9; }
+    .subcat-tag { font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 6px; background: #f1f5f9; color: #334155; border: 1px solid var(--border); }
+
+    .subcat-row { display: flex; gap: 6px; align-items: stretch; }
+    .subcat-row select { flex: 1; min-width: 0; }
+    .subcat-add-btn { white-space: nowrap; flex-shrink: 0; padding: 0 10px; }
+    .sub-filter-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; padding-top: 2px; }
+    .sub-chip { border: 1px dashed var(--border); background: #f8fafc; color: var(--muted); padding: 4px 10px; border-radius: 99px; font-size: 11px; font-weight: 600; cursor: pointer; }
+    .sub-chip.active { background: var(--accent); color: #fff; border-color: var(--accent); border-style: solid; }
+    .subcat-list { display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow-y: auto; margin-top: 10px; }
+    .subcat-list-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: #f8fafc; font-size: 13px; font-weight: 600; }
+
+    .entry-right { text-align: right; display: flex; align-items: center; gap: 8px; }
+    .entry-amt { font-weight: 800; font-size: 15px; }
+    .amt-income, .amt-asset { color: var(--income); }
+    .amt-expense, .amt-liability { color: var(--expense); }
+    .icon-btn { border: 1px solid var(--border); background: #fff; border-radius: 6px; padding: 4px 7px; font-size: 12px; cursor: pointer; }
+    .btn-pay { border: 1px solid #ddd6fe; background: #f3e8ff; color: #6d28d9; border-radius: 6px; padding: 4px 9px; font-size: 12px; font-weight: 700; cursor: pointer; }
+    .btn-pay:hover { background: #e9d5ff; }
+    .linked-tag { font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 6px; background: #f3e8ff; color: #6d28d9; }
+    .repay-progress { width: 100%; max-width: 240px; height: 5px; background: #e2e8f0; border-radius: 99px; overflow: hidden; margin-top: 6px; }
+    .repay-progress-fill { height: 100%; background: var(--liability); border-radius: 99px; transition: width 0.2s ease; }
+    .form-hint { font-size: 12px; color: #6d28d9; background: #f5f3ff; border: 1px solid #ddd6fe; border-radius: 8px; padding: 8px 10px; margin-top: 10px; }
+    .date-wrap { position: relative; display: flex; align-items: center; }
+    .date-wrap input[type="text"] { padding-right: 36px; }
+    .date-picker-btn { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: none; border: none; font-size: 14px; cursor: pointer; padding: 4px; opacity: 0.75; line-height: 1; }
+    .date-picker-btn:hover { opacity: 1; }
+    .date-native-hidden { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 26px; height: 26px; opacity: 0; pointer-events: none; }
+
+    /* Calculator Modal */
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+    .calc-box { background: #fff; width: 100%; max-width: 300px; border-radius: 16px; padding: 16px; box-shadow: 0 20px 40px rgba(0,0,0,0.25); }
+    .calc-display { background: #0f172a; color: #fff; text-align: right; font-size: 26px; font-weight: 700; padding: 12px; border-radius: 10px; margin: 10px 0; overflow-x: auto; }
+    .calc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .calc-btn { padding: 12px; border: none; border-radius: 8px; font-size: 16px; font-weight: 700; background: #f1f5f9; cursor: pointer; }
+    .calc-btn.op { background: #e0f2fe; color: #0369a1; }
+    .calc-btn.eq { background: var(--accent); color: #fff; }
+
+    /* Dialog Modals & Warnings */
+    .dialog-box { background: #fff; width: 100%; max-width: 400px; border-radius: 16px; padding: 20px; box-shadow: 0 20px 40px rgba(0,0,0,0.25); }
+    .dialog-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .dialog-title { font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .warning-banner { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 12px; border-radius: 10px; font-size: 13px; margin-bottom: 14px; line-height: 1.45; }
+    .info-banner { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; padding: 10px 12px; border-radius: 10px; font-size: 12px; margin-bottom: 14px; line-height: 1.45; }
+    .entry-preview { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; font-size: 13px; }
+    .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+    .btn-danger-solid { background: var(--expense); color: #fff; }
+    .btn-danger-solid:hover { background: #b91c1c; }
+    .success-msg { color: var(--income); font-size: 12px; margin-bottom: 10px; text-align: center; font-weight: 600; }
+
+    /* App Lock Overlay */
+    .lock-overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.96); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 100; }
+    .lock-card { background: var(--surface); width: 100%; max-width: 380px; border-radius: 16px; padding: 26px 22px; box-shadow: 0 24px 48px rgba(0,0,0,0.35); text-align: center; }
+    .lock-icon { width: 52px; height: 52px; background: #eff6ff; color: var(--accent); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px; margin: 0 auto 12px; }
+
+    /* Toast */
+    .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #0f172a; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 13px; font-weight: 600; box-shadow: 0 10px 25px rgba(0,0,0,0.2); z-index: 120; max-width: 90vw; text-align: center; }
+    .toast.error { background: #b91c1c; }
+    .toast.success { background: #15803d; }
+  </style>
+</head>
+<body>
+
+  <!-- AUTH VIEW -->
+  <div id="authView" class="auth-wrapper">
+    <div class="auth-card">
+      <div class="brand-logo">S</div>
+      <h1 class="auth-title">SmartAccount</h1>
+      <p class="auth-sub">Sign in or create an account to manage your ledger</p>
+
+      <div class="tabs">
+        <button class="tab-btn active" id="tabLogin" onclick="switchAuthTab('login')">Log In</button>
+        <button class="tab-btn" id="tabRegister" onclick="switchAuthTab('register')">Register</button>
+      </div>
+
+      <div id="authError" class="error-msg hidden"></div>
+      <div id="authSuccess" class="success-msg hidden"></div>
+
+      <!-- Login Form -->
+      <form id="loginForm" onsubmit="handleLogin(event)">
+        <div class="form-group">
+          <label>Email or Username</label>
+          <input type="text" id="loginUser" required placeholder="you@example.com" />
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <div class="pwd-wrap">
+            <input type="password" id="loginPwd" required placeholder="••••" />
+            <button type="button" class="pwd-toggle" onclick="togglePwd('loginPwd', this)">Show</button>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary">Log In</button>
+        <button type="button" class="demo-link" style="margin-top:10px;" onclick="showRecoveryForm()">Forgot Password?</button>
+      </form>
+
+      <!-- Register Form -->
+      <form id="registerForm" class="hidden" onsubmit="handleRegister(event)">
+        <div class="form-group">
+          <label>Full Name</label>
+          <input type="text" id="regName" required placeholder="Your Name" />
+        </div>
+        <div class="form-group">
+          <label>Email or Username</label>
+          <input type="text" id="regUser" required placeholder="you@example.com" />
+        </div>
+        <div class="form-group">
+          <label>Password (min 4 characters)</label>
+          <div class="pwd-wrap">
+            <input type="password" id="regPwd" minlength="4" required placeholder="••••" />
+            <button type="button" class="pwd-toggle" onclick="togglePwd('regPwd', this)">Show</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Security Question (for password recovery)</label>
+          <select id="regSecQ" required>
+            <option value="What is your favorite city?">What is your favorite city?</option>
+            <option value="What was the name of your first pet?">What was the name of your first pet?</option>
+            <option value="What is your mother's maiden name?">What is your mother's maiden name?</option>
+            <option value="What school did you attend first?">What school did you attend first?</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Security Answer</label>
+          <input type="text" id="regSecA" required placeholder="Your recovery answer" />
+        </div>
+        <button type="submit" class="btn btn-primary">Create Account</button>
+      </form>
+
+      <!-- Password Recovery Form -->
+      <form id="recoveryForm" class="hidden" onsubmit="handleRecoverySubmit(event)">
+        <div id="recStep1">
+          <div class="info-banner">Enter your registered email or username to recover your password.</div>
+          <div class="form-group">
+            <label>Email or Username</label>
+            <input type="text" id="recUser" placeholder="you@example.com" />
+          </div>
+          <button type="button" class="btn btn-primary" onclick="lookupRecoveryAccount()">Continue</button>
+        </div>
+        <div id="recStep2" class="hidden">
+          <div class="info-banner" id="recQuestionText">Security Question</div>
+          <div class="form-group">
+            <label id="recAnswerLabel">Your Answer</label>
+            <input type="text" id="recAnswer" placeholder="Enter answer" />
+          </div>
+          <div class="form-group">
+            <label>New Password (min 4 characters)</label>
+            <div class="pwd-wrap">
+              <input type="password" id="recNewPwd" minlength="4" placeholder="••••" />
+              <button type="button" class="pwd-toggle" onclick="togglePwd('recNewPwd', this)">Show</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Confirm New Password</label>
+            <div class="pwd-wrap">
+              <input type="password" id="recConfirmPwd" minlength="4" placeholder="••••" />
+              <button type="button" class="pwd-toggle" onclick="togglePwd('recConfirmPwd', this)">Show</button>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary">Reset Password</button>
+        </div>
+        <button type="button" class="demo-link" style="margin-top:10px;" onclick="switchAuthTab('login')">← Back to Log In</button>
+      </form>
+
+      <button type="button" class="demo-link" onclick="loginDemo()">Try Demo Account (demo@smartaccount.app / 1234)</button>
+    </div>
+  </div>
+
+  <!-- APP VIEW -->
+  <div id="appView" class="hidden">
+    <header>
+      <div class="header-inner">
+        <div class="header-brand">
+          <div class="header-badge">S</div>
+          <div>
+            <div style="font-weight:700;font-size:15px;">SmartAccount</div>
+            <div id="signedUserLabel" style="font-size:11px;color:#cbd5e1;">Signed in as User</div>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button id="installBtn" class="header-btn hidden" onclick="installApp()">Install</button>
+          <button class="header-btn" onclick="openCalc()">Calc</button>
+          <button class="header-btn" id="appLockBtn" onclick="openAppLockModal()">🔓 App Lock</button>
+          <button class="header-btn" onclick="openClearAllModal()">Clear All</button>
+          <button class="header-btn" onclick="logout()">Log Out</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="container">
+      <!-- Net Position -->
+      <div class="net-banner">
+        <div class="net-top">
+          <span style="font-size:13px;font-weight:600;color:#cbd5e1;">Net Position</span>
+          <span class="live-pill">Live</span>
+        </div>
+        <div class="net-amount" id="netPositionVal">₹0</div>
+        <div class="net-formula" id="netFormulaText">Cash Flow (₹0) + Assets − Liabilities</div>
+      </div>
+
+      <!-- Summary Cards -->
+      <div class="summary-grid">
+        <div class="stat-box">
+          <div class="stat-label">Reminders</div>
+          <div class="stat-val" id="remindersDueVal">0 due</div>
+          <div class="stat-sub">Upcoming / active</div>
+        </div>
+        <div class="stat-box income">
+          <div class="stat-label">Income</div>
+          <div class="stat-val" id="sumIncome">₹0</div>
+        </div>
+        <div class="stat-box expense">
+          <div class="stat-label">Expenses</div>
+          <div class="stat-val" id="sumExpense">₹0</div>
+        </div>
+        <div class="stat-box asset">
+          <div class="stat-label">Assets</div>
+          <div class="stat-val" id="sumAsset">₹0</div>
+          <div class="stat-sub">Property / Stock / Cash</div>
+        </div>
+        <div class="stat-box liability">
+          <div class="stat-label">Liabilities</div>
+          <div class="stat-val" id="sumLiability">₹0</div>
+          <div class="stat-sub">Loans / Debts owed</div>
+        </div>
+      </div>
+
+      <!-- Add New Entry -->
+      <div class="card">
+        <div class="card-title">Add New Entry</div>
+        <form onsubmit="addEntry(event)">
+          <div class="form-grid">
+            <div>
+              <label>Description</label>
+              <input type="text" id="entryDesc" required placeholder="e.g., Office Laptop, Sales, Rent" />
+            </div>
+            <div>
+              <label>Amount (₹)</label>
+              <input type="number" id="entryAmount" step="0.01" min="0" required placeholder="0.00" />
+            </div>
+            <div>
+              <label>Date</label>
+              <div class="date-wrap">
+                <input type="text" id="entryDate" inputmode="numeric" maxlength="10" placeholder="dd/mm/yyyy" oninput="formatDateInput(this)" required />
+                <button type="button" class="date-picker-btn" title="Pick date" onclick="openNativeDatePicker('entryDatePicker', 'entryDate')">📅</button>
+                <input type="date" id="entryDatePicker" class="date-native-hidden" tabindex="-1" aria-hidden="true" onchange="syncFromNativePicker('entryDatePicker', 'entryDate')" />
+              </div>
+            </div>
+            <div>
+              <label>Main Category</label>
+              <select id="entryCategory" onchange="onCategoryChange()">
+                <option value="income">Income</option>
+                <option value="expense">Expense</option>
+                <option value="asset">Assets</option>
+                <option value="liability">Liability</option>
+              </select>
+            </div>
+            <div>
+              <label>Sub-category (optional)</label>
+              <div class="subcat-row">
+                <select id="entrySubCategory" onchange="onSubCategoryChange()">
+                  <option value="">None (General)</option>
+                </select>
+                <button type="button" class="btn btn-outline btn-sm subcat-add-btn" title="Add sub-category" onclick="openSubcatModal()">+ Add</button>
+              </div>
+            </div>
+            <div>
+              <label>Reminder (optional)</label>
+              <div class="date-wrap">
+                <input type="text" id="entryReminder" inputmode="numeric" maxlength="10" placeholder="dd/mm/yyyy" oninput="formatDateInput(this)" />
+                <button type="button" class="date-picker-btn" title="Pick date" onclick="openNativeDatePicker('entryReminderPicker', 'entryReminder')">📅</button>
+                <input type="date" id="entryReminderPicker" class="date-native-hidden" tabindex="-1" aria-hidden="true" onchange="syncFromNativePicker('entryReminderPicker', 'entryReminder')" />
+              </div>
+            </div>
+            <div id="linkedLiabilityGroup" class="hidden">
+              <label>Repay Liability (reduces balance)</label>
+              <select id="entryLinkedLiability">
+                <option value="">None (regular expense)</option>
+              </select>
+            </div>
+          </div>
+          <div id="liabilityHint" class="form-hint hidden">
+            To reduce an existing loan or debt, click <strong>Pay</strong> on that liability below, or switch Main Category to <strong>Expense › Loan Repayment</strong>.
+          </div>
+          <button type="submit" class="btn btn-primary" style="margin-top:12px;">+ Add Entry</button>
+        </form>
+      </div>
+
+      <!-- Recent Entries -->
+      <div class="card">
+        <div class="card-title">
+          <span>Recent Entries</span>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="openSubcatModal()">+ Sub-categories</button>
+            <span id="entryCountBadge" style="font-size:12px;color:var(--muted);">0 items</span>
+          </div>
+        </div>
+
+        <div class="filter-bar" id="filterBar">
+          <button class="chip active" data-filter="all" onclick="setFilter('all', this)">All</button>
+          <button class="chip" data-filter="income" onclick="setFilter('income', this)">Income</button>
+          <button class="chip" data-filter="expense" onclick="setFilter('expense', this)">Expense</button>
+          <button class="chip" data-filter="asset" onclick="setFilter('asset', this)">Assets</button>
+          <button class="chip" data-filter="liability" onclick="setFilter('liability', this)">Liability</button>
+        </div>
+        <div class="sub-filter-bar hidden" id="subFilterBar"></div>
+
+        <div id="entryList" class="entry-list"></div>
+      </div>
+
+      <!-- Backup & Restore -->
+      <div class="card">
+        <div class="card-title">Backup & Restore</div>
+        <p style="font-size:13px;color:var(--muted);margin-bottom:12px;">
+          Save a copy of your ledger or restore from a previous backup file.
+        </p>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;">
+          <button class="btn btn-outline" onclick="exportExcel()">Download Backup Excel (.xlsx)</button>
+          <label class="btn btn-outline" style="margin:0;cursor:pointer;">
+            Restore Backup
+            <input type="file" accept=".xlsx,.xls,.json" class="hidden" onchange="importBackup(event)" />
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Repay Liability Modal -->
+  <div id="repayModal" class="modal-backdrop hidden">
+    <div class="dialog-box">
+      <div class="dialog-header">
+        <div class="dialog-title" style="color:var(--liability);">💳 Pay Loan / Liability</div>
+        <button type="button" class="icon-btn" onclick="closeRepayModal()">×</button>
+      </div>
+      <div class="entry-preview" id="repayLiabilitySummary"></div>
+      <div class="info-banner" style="background:#f5f3ff;border-color:#ddd6fe;color:#5b21b6;">
+        This records an <strong>Expense › Loan Repayment</strong> entry and automatically decreases the remaining liability balance.
+      </div>
+      <form onsubmit="submitRepayment(event)">
+        <div class="form-group">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
+            <label style="margin:0;">Repayment Amount (₹)</label>
+            <button type="button" class="demo-link" style="width:auto;margin:0;font-size:12px;" onclick="fillFullRepayment()">Pay Full Remaining</button>
+          </div>
+          <input type="number" id="repayAmount" step="0.01" min="0.01" required placeholder="0.00" />
+        </div>
+        <div class="form-group">
+          <label>Date</label>
+          <div class="date-wrap">
+            <input type="text" id="repayDate" inputmode="numeric" maxlength="10" placeholder="dd/mm/yyyy" oninput="formatDateInput(this)" required />
+            <button type="button" class="date-picker-btn" title="Pick date" onclick="openNativeDatePicker('repayDatePicker', 'repayDate')">📅</button>
+            <input type="date" id="repayDatePicker" class="date-native-hidden" tabindex="-1" aria-hidden="true" onchange="syncFromNativePicker('repayDatePicker', 'repayDate')" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Description</label>
+          <input type="text" id="repayDesc" required placeholder="e.g., Loan Repayment" />
+        </div>
+        <div id="repayError" class="error-msg hidden" style="text-align:left;"></div>
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-outline" onclick="closeRepayModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary" style="width:auto;background:var(--liability);">Record Repayment</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Delete Entry Warning Modal -->
+  <div id="deleteEntryModal" class="modal-backdrop hidden">
+    <div class="dialog-box">
+      <div class="dialog-header">
+        <div class="dialog-title" style="color:var(--expense);">⚠️ Delete Entry?</div>
+        <button type="button" class="icon-btn" onclick="closeDeleteModal()">×</button>
+      </div>
+      <div class="warning-banner">
+        Are you sure you want to delete this entry? This action cannot be undone.
+      </div>
+      <div class="entry-preview" id="deleteEntryPreview"></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-outline" onclick="closeDeleteModal()">Cancel</button>
+        <button type="button" class="btn btn-danger-solid" onclick="confirmDeleteEntry()">Delete Entry</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Clear All Warning + Password Modal -->
+  <div id="clearAllModal" class="modal-backdrop hidden">
+    <div class="dialog-box">
+      <div class="dialog-header">
+        <div class="dialog-title" style="color:var(--expense);">⚠️ Clear All Entries</div>
+        <button type="button" class="icon-btn" onclick="closeClearAllModal()">×</button>
+      </div>
+      <div class="warning-banner" id="clearAllWarningText">
+        Warning: This will permanently delete all entries in your ledger. This action cannot be undone.
+      </div>
+      <form onsubmit="confirmClearAll(event)">
+        <div class="form-group">
+          <label>Enter Account Password to Confirm</label>
+          <div class="pwd-wrap">
+            <input type="password" id="clearAllPwd" required placeholder="Enter your password" />
+            <button type="button" class="pwd-toggle" onclick="togglePwd('clearAllPwd', this)">Show</button>
+          </div>
+        </div>
+        <div id="clearAllError" class="error-msg hidden" style="text-align:left;"></div>
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-outline" onclick="closeClearAllModal()">Cancel</button>
+          <button type="submit" class="btn btn-danger-solid">Clear All</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- App Lock Settings Modal -->
+  <div id="appLockModal" class="modal-backdrop hidden">
+    <div class="dialog-box">
+      <div class="dialog-header">
+        <div class="dialog-title">🔒 App Lock Settings</div>
+        <button type="button" class="icon-btn" onclick="closeAppLockModal()">×</button>
+      </div>
+      <div id="appLockError" class="error-msg hidden" style="text-align:left;"></div>
+
+      <!-- Setup PIN (when disabled) -->
+      <form id="appLockSetupForm" onsubmit="enableAppLock(event)">
+        <div class="info-banner">
+          Set a 4–6 digit PIN to lock SmartAccount. When enabled, your PIN is required whenever you lock or reopen the app.
+        </div>
+        <div class="form-group">
+          <label>New App Lock PIN (4–6 digits)</label>
+          <div class="pwd-wrap">
+            <input type="password" id="setupPinInput" inputmode="numeric" pattern="[0-9]{4,6}" minlength="4" maxlength="6" required placeholder="••••" />
+            <button type="button" class="pwd-toggle" onclick="togglePwd('setupPinInput', this)">Show</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Confirm PIN</label>
+          <div class="pwd-wrap">
+            <input type="password" id="setupPinConfirm" inputmode="numeric" pattern="[0-9]{4,6}" minlength="4" maxlength="6" required placeholder="••••" />
+            <button type="button" class="pwd-toggle" onclick="togglePwd('setupPinConfirm', this)">Show</button>
+          </div>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-outline" onclick="closeAppLockModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary" style="width:auto;">Enable App Lock</button>
+        </div>
+      </form>
+
+      <!-- Manage PIN (when enabled) -->
+      <div id="appLockManageBox" class="hidden">
+        <div class="info-banner" style="background:#f0fdf4;border-color:#bbf7d0;color:#166534;">
+          App Lock is currently <strong>Enabled</strong>.
+        </div>
+        <button type="button" class="btn btn-primary" style="margin-bottom:14px;" onclick="lockAppNow()">🔒 Lock App Now</button>
+        <form onsubmit="disableAppLock(event)" style="border-top:1px solid var(--border);padding-top:12px;">
+          <div class="form-group">
+            <label>Enter PIN or Account Password to Disable App Lock</label>
+            <div class="pwd-wrap">
+              <input type="password" id="disablePinInput" required placeholder="PIN or Password" />
+              <button type="button" class="pwd-toggle" onclick="togglePwd('disablePinInput', this)">Show</button>
+            </div>
+          </div>
+          <div class="dialog-actions">
+            <button type="button" class="btn btn-outline" onclick="closeAppLockModal()">Close</button>
+            <button type="submit" class="btn btn-danger">Disable App Lock</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- App Lock Fullscreen Overlay -->
+  <div id="appLockOverlay" class="lock-overlay hidden">
+    <div class="lock-card">
+      <div class="lock-icon">🔒</div>
+      <h2 style="font-size:19px;font-weight:700;margin-bottom:4px;">SmartAccount Locked</h2>
+      <p id="lockUserLabel" style="font-size:13px;color:var(--muted);margin-bottom:16px;">Enter your App Lock PIN to continue</p>
+      <div id="unlockError" class="error-msg hidden"></div>
+      <form onsubmit="handleUnlock(event)">
+        <div class="form-group" style="text-align:left;">
+          <label id="unlockInputLabel">App Lock PIN</label>
+          <div class="pwd-wrap">
+            <input type="password" id="unlockPinInput" required placeholder="••••" />
+            <button type="button" class="pwd-toggle" onclick="togglePwd('unlockPinInput', this)">Show</button>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary">Unlock</button>
+      </form>
+      <button type="button" class="demo-link" id="unlockModeToggle" onclick="toggleUnlockMode()">Forgot PIN? Use Account Password</button>
+      <button type="button" class="demo-link" style="color:var(--muted);margin-top:8px;" onclick="logoutFromLock()">Log Out</button>
+    </div>
+  </div>
+
+  <div id="toastEl" class="toast hidden"></div>
+
+  <!-- Manage Sub-categories Modal -->
+  <div id="subcatModal" class="modal-backdrop hidden">
+    <div class="dialog-box">
+      <div class="dialog-header">
+        <div class="dialog-title">Manage Sub-categories</div>
+        <button type="button" class="icon-btn" onclick="closeSubcatModal()">×</button>
+      </div>
+      <form onsubmit="handleAddSubcategory(event)">
+        <div class="form-group">
+          <label>Main Category</label>
+          <select id="subcatModalCategory" onchange="renderSubcatModalList()">
+            <option value="income">Income</option>
+            <option value="expense">Expense</option>
+            <option value="asset">Assets</option>
+            <option value="liability">Liability</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>New Sub-category Name</label>
+          <div class="subcat-row">
+            <input type="text" id="newSubcatInput" required maxlength="40" placeholder="e.g., Freelance, Electricity, Bank" />
+            <button type="submit" class="btn btn-primary" style="width:auto;white-space:nowrap;">+ Add</button>
+          </div>
+        </div>
+        <div id="subcatModalError" class="error-msg hidden" style="text-align:left;"></div>
+      </form>
+      <div style="font-size:12px;font-weight:600;color:var(--muted);margin-top:8px;">Existing Sub-categories</div>
+      <div id="subcatModalList" class="subcat-list"></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-outline" onclick="closeSubcatModal()">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Calculator Modal -->
+  <div id="calcModal" class="modal-backdrop hidden">
+    <div class="calc-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong style="font-size:14px;">Quick Calculator</strong>
+        <button class="icon-btn" onclick="closeCalc()">×</button>
+      </div>
+      <div class="calc-display" id="calcDisplay">0</div>
+      <div class="calc-grid">
+        <button class="calc-btn op" onclick="calcClear()">C</button>
+        <button class="calc-btn op" onclick="calcBack()">⌫</button>
+        <button class="calc-btn op" onclick="calcInput('%')">%</button>
+        <button class="calc-btn op" onclick="calcInput('/')">÷</button>
+        <button class="calc-btn" onclick="calcInput('7')">7</button>
+        <button class="calc-btn" onclick="calcInput('8')">8</button>
+        <button class="calc-btn" onclick="calcInput('9')">9</button>
+        <button class="calc-btn op" onclick="calcInput('*')">×</button>
+        <button class="calc-btn" onclick="calcInput('4')">4</button>
+        <button class="calc-btn" onclick="calcInput('5')">5</button>
+        <button class="calc-btn" onclick="calcInput('6')">6</button>
+        <button class="calc-btn op" onclick="calcInput('-')">−</button>
+        <button class="calc-btn" onclick="calcInput('1')">1</button>
+        <button class="calc-btn" onclick="calcInput('2')">2</button>
+        <button class="calc-btn" onclick="calcInput('3')">3</button>
+        <button class="calc-btn op" onclick="calcInput('+')">+</button>
+        <button class="calc-btn" onclick="calcInput('0')">0</button>
+        <button class="calc-btn" onclick="calcInput('.')">.</button>
+        <button class="calc-btn eq" style="grid-column:span 2;" onclick="calcEval()">=</button>
+      </div>
+      <button class="btn btn-primary" style="margin-top:10px;" onclick="useCalcResult()">Use Result in Amount</button>
+    </div>
+  </div>
+
+  <script>
+    const USERS_KEY = 'smartaccount_users_v1';
+    const SESSION_KEY = 'smartaccount_session_v1';
+    const MAIN_CATEGORIES = {
+      income: 'Income',
+      expense: 'Expense',
+      asset: 'Assets',
+      liability: 'Liability'
+    };
+    const DEFAULT_SUBCATS = {
+      income: ['Salary', 'Sales', 'Interest'],
+      expense: ['Rent', 'Utilities', 'Food & Supplies', 'Loan Repayment'],
+      asset: ['Cash', 'Bank', 'Property', 'Stock'],
+      liability: ['Loan', 'Credit Card']
+    };
+    let currentUser = null;
+    let currentFilter = 'all';
+    let currentSubFilter = 'all';
+    let deferredPrompt = null;
+    let calcExpr = '';
+    let pendingDeleteId = null;
+    let pendingRepayId = null;
+    let recoveryTargetUser = null;
+    let unlockUsingAccountPwd = false;
+    let toastTimer = null;
+
+    function lsGet(key, fallback = null) {
+      try {
+        const val = localStorage.getItem(key);
+        return val !== null ? val : fallback;
+      } catch {
+        return fallback;
+      }
+    }
+    function lsSet(key, val) {
+      try { localStorage.setItem(key, val); } catch {}
+    }
+    function lsRemove(key) {
+      try { localStorage.removeItem(key); } catch {}
+    }
+    function showToast(msg, type = '') {
+      const el = document.getElementById('toastEl');
+      el.textContent = msg;
+      el.className = 'toast' + (type ? ' ' + type : '');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 3000);
+    }
+
+    // Service Worker & PWA Install
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      document.getElementById('installBtn').classList.remove('hidden');
+    });
+    function installApp() {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      deferredPrompt.userChoice.finally(() => {
+        deferredPrompt = null;
+        document.getElementById('installBtn').classList.add('hidden');
+      });
+    }
+
+    // Auth Logic
+    function getUsers() {
+      try { return JSON.parse(lsGet(USERS_KEY, '{}')); } catch { return {}; }
+    }
+    function saveUsers(users) {
+      lsSet(USERS_KEY, JSON.stringify(users));
+    }
+    function clearAuthMessages() {
+      document.getElementById('authError').classList.add('hidden');
+      document.getElementById('authSuccess').classList.add('hidden');
+    }
+    function switchAuthTab(tab) {
+      clearAuthMessages();
+      document.getElementById('tabLogin').classList.toggle('active', tab === 'login');
+      document.getElementById('tabRegister').classList.toggle('active', tab === 'register');
+      document.getElementById('loginForm').classList.toggle('hidden', tab !== 'login');
+      document.getElementById('registerForm').classList.toggle('hidden', tab !== 'register');
+      document.getElementById('recoveryForm').classList.add('hidden');
+    }
+    function showRecoveryForm() {
+      clearAuthMessages();
+      recoveryTargetUser = null;
+      document.getElementById('loginForm').classList.add('hidden');
+      document.getElementById('registerForm').classList.add('hidden');
+      document.getElementById('recoveryForm').classList.remove('hidden');
+      document.getElementById('recStep1').classList.remove('hidden');
+      document.getElementById('recStep2').classList.add('hidden');
+      document.getElementById('recUser').value = document.getElementById('loginUser').value.trim();
+      document.getElementById('recAnswer').value = '';
+      document.getElementById('recNewPwd').value = '';
+      document.getElementById('recConfirmPwd').value = '';
+    }
+    function lookupRecoveryAccount() {
+      clearAuthMessages();
+      const user = document.getElementById('recUser').value.trim().toLowerCase();
+      const users = getUsers();
+      if (!user || !users[user]) {
+        return showAuthError('No account found with that email or username.');
+      }
+      recoveryTargetUser = user;
+      const u = users[user];
+      if (u.secQ && u.secA) {
+        document.getElementById('recQuestionText').textContent = 'Security Question: ' + u.secQ;
+        document.getElementById('recAnswerLabel').textContent = 'Security Answer';
+      } else {
+        document.getElementById('recQuestionText').textContent = 'Verify your identity by entering your registered Full Name.';
+        document.getElementById('recAnswerLabel').textContent = 'Registered Full Name';
+      }
+      document.getElementById('recStep1').classList.add('hidden');
+      document.getElementById('recStep2').classList.remove('hidden');
+    }
+    function handleRecoverySubmit(e) {
+      e.preventDefault();
+      clearAuthMessages();
+      const users = getUsers();
+      const u = users[recoveryTargetUser];
+      if (!u) return showAuthError('Account not found.');
+      const ans = document.getElementById('recAnswer').value.trim().toLowerCase();
+      const newPwd = document.getElementById('recNewPwd').value;
+      const confirmPwd = document.getElementById('recConfirmPwd').value;
+
+      if (u.secQ && u.secA) {
+        if (ans !== u.secA.toLowerCase()) return showAuthError('Incorrect security answer.');
+      } else {
+        if (ans !== (u.name || '').trim().toLowerCase()) return showAuthError('Full name does not match our records.');
+      }
+      if (newPwd.length < 4) return showAuthError('Password must be at least 4 characters.');
+      if (newPwd !== confirmPwd) return showAuthError('Passwords do not match.');
+
+      u.pwd = newPwd;
+      users[recoveryTargetUser] = u;
+      saveUsers(users);
+      switchAuthTab('login');
+      document.getElementById('loginUser').value = recoveryTargetUser;
+      showAuthSuccess('Password updated! You can now log in with your new password.');
+    }
+    function togglePwd(id, btn) {
+      const inp = document.getElementById(id);
+      const isPwd = inp.type === 'password';
+      inp.type = isPwd ? 'text' : 'password';
+      btn.textContent = isPwd ? 'Hide' : 'Show';
+    }
+    function showAuthError(msg) {
+      const el = document.getElementById('authError');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+    function showAuthSuccess(msg) {
+      const el = document.getElementById('authSuccess');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+    function handleRegister(e) {
+      e.preventDefault();
+      clearAuthMessages();
+      const name = document.getElementById('regName').value.trim();
+      const user = document.getElementById('regUser').value.trim().toLowerCase();
+      const pwd = document.getElementById('regPwd').value;
+      const secQ = document.getElementById('regSecQ').value;
+      const secA = document.getElementById('regSecA').value.trim();
+      const users = getUsers();
+      if (users[user]) return showAuthError('Account already exists. Please log in.');
+      users[user] = { name, user, pwd, secQ, secA };
+      saveUsers(users);
+      startSession(users[user]);
+    }
+    function handleLogin(e) {
+      e.preventDefault();
+      clearAuthMessages();
+      const user = document.getElementById('loginUser').value.trim().toLowerCase();
+      const pwd = document.getElementById('loginPwd').value;
+      const users = getUsers();
+      if (!users[user] || users[user].pwd !== pwd) {
+        return showAuthError('Invalid credentials.');
+      }
+      startSession(users[user]);
+    }
+    function loginDemo() {
+      const users = getUsers();
+      if (!users['demo@smartaccount.app']) {
+        users['demo@smartaccount.app'] = {
+          name: 'Demo User',
+          user: 'demo@smartaccount.app',
+          pwd: '1234',
+          secQ: 'What is your favorite city?',
+          secA: 'demo'
+        };
+        saveUsers(users);
+      }
+      startSession(users['demo@smartaccount.app']);
+    }
+    function startSession(userObj, isRestore = false) {
+      const users = getUsers();
+      currentUser = users[userObj.user] || userObj;
+      lsSet(SESSION_KEY, JSON.stringify(currentUser));
+      document.getElementById('authView').classList.add('hidden');
+      document.getElementById('appView').classList.remove('hidden');
+      document.getElementById('signedUserLabel').textContent = 'Signed in as ' + (currentUser.name || currentUser.user);
+      document.getElementById('entryDate').value = todayDmy();
+      populateSubcategorySelect(document.getElementById('entryCategory').value);
+      updateAppLockButton();
+      renderApp();
+      if (isRestore && isAppLockEnabled()) {
+        lockAppNow();
+      }
+    }
+    function logout() {
+      currentUser = null;
+      lsRemove(SESSION_KEY);
+      document.getElementById('appLockOverlay').classList.add('hidden');
+      document.getElementById('appView').classList.add('hidden');
+      document.getElementById('authView').classList.remove('hidden');
+    }
+
+    // App Lock Logic
+    function appLockKey() {
+      return 'smartaccount_applock_' + (currentUser ? currentUser.user : 'guest');
+    }
+    function getAppLockPin() {
+      return lsGet(appLockKey(), '');
+    }
+    function isAppLockEnabled() {
+      return Boolean(getAppLockPin());
+    }
+    function updateAppLockButton() {
+      const btn = document.getElementById('appLockBtn');
+      if (!btn) return;
+      btn.textContent = isAppLockEnabled() ? '🔒 App Lock' : '🔓 App Lock';
+    }
+    function openAppLockModal() {
+      document.getElementById('appLockError').classList.add('hidden');
+      document.getElementById('setupPinInput').value = '';
+      document.getElementById('setupPinConfirm').value = '';
+      document.getElementById('disablePinInput').value = '';
+      const enabled = isAppLockEnabled();
+      document.getElementById('appLockSetupForm').classList.toggle('hidden', enabled);
+      document.getElementById('appLockManageBox').classList.toggle('hidden', !enabled);
+      document.getElementById('appLockModal').classList.remove('hidden');
+    }
+    function closeAppLockModal() {
+      document.getElementById('appLockModal').classList.add('hidden');
+    }
+    function showAppLockError(msg) {
+      const el = document.getElementById('appLockError');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+    function enableAppLock(e) {
+      e.preventDefault();
+      document.getElementById('appLockError').classList.add('hidden');
+      const pin = document.getElementById('setupPinInput').value.trim();
+      const confirmPin = document.getElementById('setupPinConfirm').value.trim();
+      if (!/^[0-9]{4,6}$/.test(pin)) return showAppLockError('PIN must be 4 to 6 digits.');
+      if (pin !== confirmPin) return showAppLockError('PINs do not match.');
+      lsSet(appLockKey(), pin);
+      updateAppLockButton();
+      closeAppLockModal();
+      showToast('App Lock enabled.', 'success');
+    }
+    function disableAppLock(e) {
+      e.preventDefault();
+      document.getElementById('appLockError').classList.add('hidden');
+      const val = document.getElementById('disablePinInput').value;
+      const pin = getAppLockPin();
+      if (val !== pin && val !== currentUser.pwd) {
+        return showAppLockError('Incorrect PIN or account password.');
+      }
+      lsRemove(appLockKey());
+      updateAppLockButton();
+      closeAppLockModal();
+      showToast('App Lock disabled.');
+    }
+    function lockAppNow() {
+      closeAppLockModal();
+      unlockUsingAccountPwd = false;
+      document.getElementById('unlockError').classList.add('hidden');
+      document.getElementById('unlockPinInput').value = '';
+      document.getElementById('unlockInputLabel').textContent = 'App Lock PIN';
+      document.getElementById('unlockPinInput').placeholder = '••••';
+      document.getElementById('unlockModeToggle').textContent = 'Forgot PIN? Use Account Password';
+      document.getElementById('lockUserLabel').textContent = 'Locked for ' + (currentUser ? (currentUser.name || currentUser.user) : 'User');
+      document.getElementById('appLockOverlay').classList.remove('hidden');
+    }
+    function toggleUnlockMode() {
+      unlockUsingAccountPwd = !unlockUsingAccountPwd;
+      document.getElementById('unlockError').classList.add('hidden');
+      document.getElementById('unlockPinInput').value = '';
+      if (unlockUsingAccountPwd) {
+        document.getElementById('unlockInputLabel').textContent = 'Account Password';
+        document.getElementById('unlockPinInput').placeholder = 'Enter account password';
+        document.getElementById('unlockModeToggle').textContent = 'Use App Lock PIN instead';
+      } else {
+        document.getElementById('unlockInputLabel').textContent = 'App Lock PIN';
+        document.getElementById('unlockPinInput').placeholder = '••••';
+        document.getElementById('unlockModeToggle').textContent = 'Forgot PIN? Use Account Password';
+      }
+    }
+    function handleUnlock(e) {
+      e.preventDefault();
+      const val = document.getElementById('unlockPinInput').value;
+      const errEl = document.getElementById('unlockError');
+      errEl.classList.add('hidden');
+      if (unlockUsingAccountPwd) {
+        if (!currentUser || val !== currentUser.pwd) {
+          errEl.textContent = 'Incorrect account password.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+      } else {
+        if (val !== getAppLockPin()) {
+          errEl.textContent = 'Incorrect App Lock PIN.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+      }
+      document.getElementById('appLockOverlay').classList.add('hidden');
+      showToast('App unlocked.', 'success');
+    }
+    function logoutFromLock() {
+      logout();
+    }
+
+    // Sub-category Helpers
+    function subcatsKey() {
+      return 'smartaccount_subcats_' + (currentUser ? currentUser.user : 'guest');
+    }
+    function getSubcategories() {
+      let data = null;
+      try { data = JSON.parse(lsGet(subcatsKey(), 'null')); } catch { data = null; }
+      const base = {};
+      Object.keys(MAIN_CATEGORIES).forEach(cat => {
+        if (data && Array.isArray(data[cat])) {
+          base[cat] = data[cat].filter(v => typeof v === 'string' && v.trim()).map(v => v.trim());
+        } else {
+          base[cat] = [...DEFAULT_SUBCATS[cat]];
+        }
+      });
+      const migKey = 'smartaccount_mig_repay_' + (currentUser ? currentUser.user : 'guest');
+      if (!lsGet(migKey, '')) {
+        if (!base.expense.some(s => s.toLowerCase() === 'loan repayment')) {
+          base.expense.push('Loan Repayment');
+          saveSubcategories(base);
+        }
+        lsSet(migKey, '1');
+      }
+      return base;
+    }
+    function saveSubcategories(subcats) {
+      lsSet(subcatsKey(), JSON.stringify(subcats));
+    }
+    function populateSubcategorySelect(category, selectedVal = '') {
+      const sel = document.getElementById('entrySubCategory');
+      if (!sel) return;
+      const subcats = getSubcategories()[category] || [];
+      sel.innerHTML = '<option value="">None (General)</option>' +
+        subcats.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+      if (selectedVal && subcats.includes(selectedVal)) {
+        sel.value = selectedVal;
+      } else {
+        sel.value = '';
+      }
+    }
+    function isRepaymentSubcategory(sub) {
+      const s = String(sub || '').toLowerCase();
+      return s.includes('repay') || s === 'emi' || s.includes('loan payment') || s.includes('debt payment');
+    }
+    function refreshLinkedLiabilityUI() {
+      const cat = document.getElementById('entryCategory').value;
+      const sub = document.getElementById('entrySubCategory').value;
+      const group = document.getElementById('linkedLiabilityGroup');
+      const sel = document.getElementById('entryLinkedLiability');
+      const hint = document.getElementById('liabilityHint');
+      if (hint) hint.classList.toggle('hidden', cat !== 'liability');
+      if (!group || !sel) return;
+      const show = cat === 'expense' && isRepaymentSubcategory(sub);
+      group.classList.toggle('hidden', !show);
+      if (!show) {
+        sel.value = '';
+        return;
+      }
+      const prev = sel.value;
+      const entries = getEntries();
+      const paidMap = getLiabilityPaidMap(entries);
+      const activeLiabilities = entries.filter(item =>
+        item.category === 'liability' && !item.settled && getLiabilityRemaining(item, paidMap) > 0
+      );
+      if (!activeLiabilities.length) {
+        sel.innerHTML = '<option value="">No active liabilities to repay</option>';
+        sel.value = '';
+        return;
+      }
+      sel.innerHTML = '<option value="">Select liability to reduce...</option>' +
+        activeLiabilities.map(item => {
+          const rem = getLiabilityRemaining(item, paidMap);
+          return `<option value="${escapeHtml(item.id)}">${escapeHtml(item.desc)} (${fmtINR(rem)} left)</option>`;
+        }).join('');
+      if (prev && activeLiabilities.some(i => i.id === prev)) {
+        sel.value = prev;
+      } else if (activeLiabilities.length === 1) {
+        sel.value = activeLiabilities[0].id;
+      } else {
+        sel.value = '';
+      }
+    }
+    function onCategoryChange() {
+      const cat = document.getElementById('entryCategory').value;
+      populateSubcategorySelect(cat);
+      refreshLinkedLiabilityUI();
+    }
+    function onSubCategoryChange() {
+      refreshLinkedLiabilityUI();
+    }
+    function openSubcatModal(presetCat) {
+      const cat = presetCat || document.getElementById('entryCategory').value || 'income';
+      document.getElementById('subcatModalCategory').value = MAIN_CATEGORIES[cat] ? cat : 'income';
+      document.getElementById('newSubcatInput').value = '';
+      document.getElementById('subcatModalError').classList.add('hidden');
+      renderSubcatModalList();
+      document.getElementById('subcatModal').classList.remove('hidden');
+    }
+    function closeSubcatModal() {
+      document.getElementById('subcatModal').classList.add('hidden');
+    }
+    function renderSubcatModalList() {
+      const cat = document.getElementById('subcatModalCategory').value;
+      const list = getSubcategories()[cat] || [];
+      const container = document.getElementById('subcatModalList');
+      if (!list.length) {
+        container.innerHTML = '<div style="text-align:center;color:var(--muted);padding:12px;font-size:12px;">No sub-categories yet under ' + escapeHtml(MAIN_CATEGORIES[cat] || cat) + '.</div>';
+        return;
+      }
+      container.innerHTML = list.map((name, idx) => `
+        <div class="subcat-list-item">
+          <span>${escapeHtml(name)}</span>
+          <button type="button" class="icon-btn" title="Remove sub-category" onclick="deleteSubcategory('${cat}', ${idx})">×</button>
+        </div>
+      `).join('');
+    }
+    function handleAddSubcategory(e) {
+      e.preventDefault();
+      const errEl = document.getElementById('subcatModalError');
+      errEl.classList.add('hidden');
+      const cat = document.getElementById('subcatModalCategory').value;
+      const name = document.getElementById('newSubcatInput').value.trim();
+      if (!name) return;
+      const all = getSubcategories();
+      if (!all[cat]) all[cat] = [];
+      if (all[cat].some(s => s.toLowerCase() === name.toLowerCase())) {
+        errEl.textContent = 'This sub-category already exists under ' + (MAIN_CATEGORIES[cat] || cat) + '.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      all[cat].push(name);
+      saveSubcategories(all);
+      document.getElementById('newSubcatInput').value = '';
+      renderSubcatModalList();
+      if (document.getElementById('entryCategory').value === cat) {
+        populateSubcategorySelect(cat, name);
+      }
+      renderApp();
+      showToast('Added "' + name + '" under ' + (MAIN_CATEGORIES[cat] || cat) + '.', 'success');
+    }
+    function deleteSubcategory(cat, idx) {
+      const all = getSubcategories();
+      if (!all[cat] || idx < 0 || idx >= all[cat].length) return;
+      const removed = all[cat].splice(idx, 1)[0];
+      saveSubcategories(all);
+      if (currentFilter === cat && currentSubFilter === removed) {
+        currentSubFilter = 'all';
+      }
+      renderSubcatModalList();
+      if (document.getElementById('entryCategory').value === cat) {
+        const currentVal = document.getElementById('entrySubCategory').value;
+        populateSubcategorySelect(cat, currentVal === removed ? '' : currentVal);
+      }
+      renderApp();
+      showToast('Removed sub-category "' + removed + '".');
+    }
+
+    // Ledger Data
+    function normalizeEntry(item) {
+      const rawCat = String(item.category || 'expense').toLowerCase();
+      let category = rawCat;
+      let subcategory = item.subcategory ? String(item.subcategory).trim() : '';
+      if (rawCat === 'receivable') {
+        category = 'asset';
+        if (!subcategory) subcategory = 'Receivable';
+      } else if (rawCat === 'payable') {
+        category = 'liability';
+        if (!subcategory) subcategory = 'Payable';
+      } else if (!MAIN_CATEGORIES[category]) {
+        category = 'expense';
+      }
+      const linkedLiabilityId = item.linkedLiabilityId ? String(item.linkedLiabilityId).trim() : '';
+      return { ...item, category, subcategory, linkedLiabilityId };
+    }
+    function getLiabilityPaidMap(entries) {
+      const map = {};
+      entries.forEach(item => {
+        if (item.category === 'expense' && item.linkedLiabilityId) {
+          const amt = Number(item.amount) || 0;
+          map[item.linkedLiabilityId] = (map[item.linkedLiabilityId] || 0) + amt;
+        }
+      });
+      return map;
+    }
+    function getLiabilityRemaining(item, paidMap) {
+      const orig = Number(item.amount) || 0;
+      const paid = paidMap[item.id] || 0;
+      return Math.max(0, +(orig - paid).toFixed(2));
+    }
+    function ledgerKey() {
+      return 'smartaccount_entries_' + (currentUser ? currentUser.user : 'guest');
+    }
+    function getEntries() {
+      try {
+        const raw = JSON.parse(lsGet(ledgerKey(), '[]'));
+        if (!Array.isArray(raw)) return [];
+        let migrated = false;
+        const normalized = raw.map(item => {
+          const next = normalizeEntry(item);
+          if (next.category !== item.category || (next.subcategory || '') !== (item.subcategory || '')) {
+            migrated = true;
+          }
+          return next;
+        });
+        if (migrated) saveEntries(normalized);
+        return normalized;
+      } catch {
+        return [];
+      }
+    }
+    function saveEntries(entries) {
+      lsSet(ledgerKey(), JSON.stringify(entries));
+    }
+
+    function addEntry(e) {
+      e.preventDefault();
+      const desc = document.getElementById('entryDesc').value.trim();
+      const amount = parseFloat(document.getElementById('entryAmount').value) || 0;
+      const rawDate = document.getElementById('entryDate').value.trim();
+      const date = dmyToIso(rawDate);
+      if (!date) {
+        return showToast('Enter a valid date in dd/mm/yyyy format.', 'error');
+      }
+      const category = document.getElementById('entryCategory').value;
+      const subcategory = document.getElementById('entrySubCategory').value.trim();
+      const rawReminder = document.getElementById('entryReminder').value.trim();
+      const reminder = rawReminder ? dmyToIso(rawReminder) : '';
+      if (rawReminder && !reminder) {
+        return showToast('Enter a valid reminder date in dd/mm/yyyy format.', 'error');
+      }
+      const linkedSel = document.getElementById('entryLinkedLiability');
+      const linkedLiabilityId = (category === 'expense' && isRepaymentSubcategory(subcategory) && linkedSel) ? linkedSel.value : '';
+
+      const entries = getEntries();
+      let autoSettled = false;
+      if (linkedLiabilityId) {
+        if (amount <= 0) {
+          return showToast('Repayment amount must be greater than 0.', 'error');
+        }
+        const target = entries.find(item => item.id === linkedLiabilityId && item.category === 'liability');
+        if (target) {
+          const paidMap = getLiabilityPaidMap(entries);
+          const remaining = getLiabilityRemaining(target, paidMap);
+          if (amount > remaining + 0.009) {
+            return showToast(`Amount exceeds remaining balance (${fmtINR(remaining)}).`, 'error');
+          }
+          if (remaining - amount <= 0.009) {
+            target.settled = true;
+            autoSettled = true;
+          }
+        }
+      }
+
+      entries.unshift({
+        id: Date.now().toString(),
+        desc,
+        amount,
+        date,
+        category,
+        subcategory,
+        reminder,
+        linkedLiabilityId,
+        settled: false
+      });
+      saveEntries(entries);
+      document.getElementById('entryDesc').value = '';
+      document.getElementById('entryAmount').value = '';
+      document.getElementById('entrySubCategory').value = '';
+      document.getElementById('entryReminder').value = '';
+      if (linkedSel) linkedSel.value = '';
+      renderApp();
+      if (autoSettled) {
+        showToast('Repayment recorded — liability fully settled!', 'success');
+      } else if (linkedLiabilityId) {
+        showToast('Repayment recorded — liability balance reduced.', 'success');
+      }
+    }
+
+    function openRepayModal(id) {
+      const entries = getEntries();
+      const target = entries.find(item => item.id === id && item.category === 'liability');
+      if (!target) return;
+      const paidMap = getLiabilityPaidMap(entries);
+      const paid = paidMap[target.id] || 0;
+      const remaining = getLiabilityRemaining(target, paidMap);
+      if (remaining <= 0) {
+        return showToast('This liability is already fully paid.');
+      }
+      pendingRepayId = id;
+      document.getElementById('repayLiabilitySummary').innerHTML = `
+        <div style="font-weight:700;margin-bottom:4px;">${escapeHtml(target.desc)}</div>
+        <div style="font-size:12px;color:var(--muted);">
+          Original: <strong>${fmtINR(target.amount)}</strong> • Paid: <strong>${fmtINR(paid)}</strong> • Remaining: <strong style="color:var(--liability);">${fmtINR(remaining)}</strong>
+        </div>
+      `;
+      document.getElementById('repayAmount').value = '';
+      document.getElementById('repayAmount').max = String(remaining);
+      document.getElementById('repayDate').value = todayDmy();
+      document.getElementById('repayDesc').value = 'Repayment: ' + target.desc;
+      document.getElementById('repayError').classList.add('hidden');
+      document.getElementById('repayModal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('repayAmount').focus(), 50);
+    }
+    function closeRepayModal() {
+      pendingRepayId = null;
+      document.getElementById('repayModal').classList.add('hidden');
+    }
+    function fillFullRepayment() {
+      if (!pendingRepayId) return;
+      const entries = getEntries();
+      const target = entries.find(item => item.id === pendingRepayId && item.category === 'liability');
+      if (!target) return;
+      const remaining = getLiabilityRemaining(target, getLiabilityPaidMap(entries));
+      document.getElementById('repayAmount').value = remaining;
+    }
+    function submitRepayment(e) {
+      e.preventDefault();
+      if (!pendingRepayId) return;
+      const errEl = document.getElementById('repayError');
+      errEl.classList.add('hidden');
+      const amount = parseFloat(document.getElementById('repayAmount').value) || 0;
+      const rawDate = document.getElementById('repayDate').value.trim();
+      const date = dmyToIso(rawDate);
+      const desc = document.getElementById('repayDesc').value.trim();
+      if (!date) {
+        errEl.textContent = 'Enter a valid date in dd/mm/yyyy format.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      const entries = getEntries();
+      const target = entries.find(item => item.id === pendingRepayId && item.category === 'liability');
+      if (!target) return closeRepayModal();
+
+      const paidMap = getLiabilityPaidMap(entries);
+      const remaining = getLiabilityRemaining(target, paidMap);
+      if (amount <= 0) {
+        errEl.textContent = 'Enter a repayment amount greater than 0.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      if (amount > remaining + 0.009) {
+        errEl.textContent = `Amount cannot exceed remaining balance (${fmtINR(remaining)}).`;
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      const subcats = getSubcategories();
+      if (!subcats.expense.some(s => s.toLowerCase() === 'loan repayment')) {
+        subcats.expense.push('Loan Repayment');
+        saveSubcategories(subcats);
+        if (document.getElementById('entryCategory').value === 'expense') {
+          populateSubcategorySelect('expense');
+        }
+      }
+
+      entries.unshift({
+        id: Date.now().toString(),
+        desc: desc || ('Repayment: ' + target.desc),
+        amount,
+        date,
+        category: 'expense',
+        subcategory: 'Loan Repayment',
+        reminder: '',
+        linkedLiabilityId: target.id,
+        settled: false
+      });
+
+      const newRemaining = +(remaining - amount).toFixed(2);
+      const fullyPaid = newRemaining <= 0.009;
+      if (fullyPaid) target.settled = true;
+
+      saveEntries(entries);
+      closeRepayModal();
+      renderApp();
+      showToast(
+        fullyPaid ? 'Liability fully repaid and settled!' : `Paid ${fmtINR(amount)}. Remaining: ${fmtINR(newRemaining)}.`,
+        'success'
+      );
+    }
+
+    function toggleSettled(id) {
+      const entries = getEntries().map(item =>
+        item.id === id ? { ...item, settled: !item.settled } : item
+      );
+      saveEntries(entries);
+      renderApp();
+    }
+
+    function deleteEntry(id) {
+      const allEntries = getEntries();
+      const entry = allEntries.find(item => item.id === id);
+      if (!entry) return;
+      pendingDeleteId = id;
+      let extraNote = '';
+      if (entry.category === 'liability') {
+        const linkedCount = allEntries.filter(i => i.linkedLiabilityId === entry.id).length;
+        if (linkedCount > 0) {
+          extraNote = `<div style="margin-top:6px;font-size:12px;color:#b91c1c;">Note: ${linkedCount} linked repayment ${linkedCount === 1 ? 'entry' : 'entries'} will be unlinked (kept as regular expenses).</div>`;
+        }
+      } else if (entry.linkedLiabilityId) {
+        const parent = allEntries.find(i => i.id === entry.linkedLiabilityId);
+        if (parent) {
+          extraNote = `<div style="margin-top:6px;font-size:12px;color:#6d28d9;">Deleting this repayment will add ${fmtINR(entry.amount)} back to "${escapeHtml(parent.desc)}".</div>`;
+        }
+      }
+      document.getElementById('deleteEntryPreview').innerHTML = `
+        <div style="font-weight:700;margin-bottom:3px;">${escapeHtml(entry.desc)}</div>
+        <div style="color:var(--muted);font-size:12px;">
+          ${escapeHtml(MAIN_CATEGORIES[entry.category] || entry.category)}${entry.subcategory ? ' › ' + escapeHtml(entry.subcategory) : ''} • ${escapeHtml(fmtDate(entry.date))} • <strong>${fmtINR(entry.amount)}</strong>
+        </div>
+        ${extraNote}
+      `;
+      document.getElementById('deleteEntryModal').classList.remove('hidden');
+    }
+    function closeDeleteModal() {
+      pendingDeleteId = null;
+      document.getElementById('deleteEntryModal').classList.add('hidden');
+    }
+    function confirmDeleteEntry() {
+      if (!pendingDeleteId) return;
+      const allEntries = getEntries();
+      const removed = allEntries.find(item => item.id === pendingDeleteId);
+      const entries = allEntries
+        .filter(item => item.id !== pendingDeleteId)
+        .map(item => {
+          if (removed && removed.category === 'liability' && item.linkedLiabilityId === removed.id) {
+            return { ...item, linkedLiabilityId: '' };
+          }
+          return item;
+        });
+
+      if (removed && removed.linkedLiabilityId) {
+        const paidMap = getLiabilityPaidMap(entries);
+        const parent = entries.find(item => item.id === removed.linkedLiabilityId && item.category === 'liability');
+        if (parent && parent.settled && getLiabilityRemaining(parent, paidMap) > 0) {
+          parent.settled = false;
+        }
+      }
+      saveEntries(entries);
+      closeDeleteModal();
+      renderApp();
+      showToast('Entry deleted.');
+    }
+
+    function openClearAllModal() {
+      const entries = getEntries();
+      if (!entries.length) {
+        return showToast('Your ledger is already empty.');
+      }
+      document.getElementById('clearAllWarningText').textContent =
+        `⚠️ Warning: This will permanently delete all ${entries.length} ${entries.length === 1 ? 'entry' : 'entries'} in your ledger. This action cannot be undone.`;
+      document.getElementById('clearAllPwd').value = '';
+      document.getElementById('clearAllError').classList.add('hidden');
+      document.getElementById('clearAllModal').classList.remove('hidden');
+    }
+    function closeClearAllModal() {
+      document.getElementById('clearAllModal').classList.add('hidden');
+    }
+    function confirmClearAll(e) {
+      e.preventDefault();
+      const pwd = document.getElementById('clearAllPwd').value;
+      const errEl = document.getElementById('clearAllError');
+      errEl.classList.add('hidden');
+      if (!currentUser || pwd !== currentUser.pwd) {
+        errEl.textContent = 'Incorrect password. Please enter your account password to clear all entries.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      saveEntries([]);
+      closeClearAllModal();
+      renderApp();
+      showToast('All entries cleared.');
+    }
+
+    function setFilter(cat, btn) {
+      currentFilter = cat;
+      currentSubFilter = 'all';
+      document.querySelectorAll('#filterBar .chip').forEach(c => c.classList.remove('active'));
+      btn.classList.add('active');
+      renderApp();
+    }
+    function setSubFilter(sub) {
+      currentSubFilter = sub;
+      renderApp();
+    }
+
+    // Date Formatting Helpers (dd/mm/yyyy display & input, YYYY-MM-DD internal storage)
+    function todayIso() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+    function isoToDmy(iso) {
+      if (!iso) return '';
+      const m = String(iso).trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) return '';
+      return `${m[3]}/${m[2]}/${m[1]}`;
+    }
+    function todayDmy() {
+      return isoToDmy(todayIso());
+    }
+    function dmyToIso(str) {
+      if (!str) return '';
+      const s = String(str).trim();
+      const dmy = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      if (dmy) {
+        const day = parseInt(dmy[1], 10);
+        const month = parseInt(dmy[2], 10);
+        const year = parseInt(dmy[3], 10);
+        const dt = new Date(year, month - 1, day);
+        if (dt.getFullYear() === year && dt.getMonth() === month - 1 && dt.getDate() === day) {
+          return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        }
+        return '';
+      }
+      const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (iso) return s;
+      return '';
+    }
+    function fmtDate(val) {
+      if (!val) return '';
+      const iso = dmyToIso(val);
+      return iso ? isoToDmy(iso) : String(val);
+    }
+    function formatDateInput(el) {
+      const digits = el.value.replace(/\D/g, '').slice(0, 8);
+      if (digits.length > 4) el.value = `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+      else if (digits.length > 2) el.value = `${digits.slice(0, 2)}/${digits.slice(2)}`;
+      else el.value = digits;
+    }
+    function openNativeDatePicker(pickerId, textId) {
+      const picker = document.getElementById(pickerId);
+      const textEl = document.getElementById(textId);
+      if (!picker || !textEl) return;
+      const iso = dmyToIso(textEl.value);
+      picker.value = iso || todayIso();
+      try {
+        if (typeof picker.showPicker === 'function') {
+          picker.showPicker();
+        } else {
+          picker.focus();
+          picker.click();
+        }
+      } catch {
+        textEl.focus();
+      }
+    }
+    function syncFromNativePicker(pickerId, textId) {
+      const picker = document.getElementById(pickerId);
+      const textEl = document.getElementById(textId);
+      if (!picker || !textEl) return;
+      textEl.value = isoToDmy(picker.value);
+    }
+
+    function fmtINR(num) {
+      return '₹' + Number(num || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+    }
+
+    function renderApp() {
+      const entries = getEntries();
+      let income = 0, expense = 0, asset = 0, liability = 0, dueCount = 0;
+      const today = todayIso();
+
+      const paidMap = getLiabilityPaidMap(entries);
+      const entryById = {};
+      entries.forEach(item => { entryById[item.id] = item; });
+
+      entries.forEach(item => {
+        const amt = Number(item.amount) || 0;
+        if (item.reminder && !item.settled && item.reminder <= today) dueCount++;
+        if (item.category === 'income') income += amt;
+        else if (item.category === 'expense') expense += amt;
+        else if (item.category === 'asset' && !item.settled) asset += amt;
+        else if (item.category === 'liability' && !item.settled) liability += getLiabilityRemaining(item, paidMap);
+      });
+
+      const cashFlow = income - expense;
+      const netPosition = cashFlow + asset - liability;
+
+      document.getElementById('netPositionVal').textContent = fmtINR(netPosition);
+      document.getElementById('netFormulaText').textContent =
+        `Cash Flow (${fmtINR(cashFlow)}) + Assets (${fmtINR(asset)}) − Liabilities (${fmtINR(liability)})`;
+
+      document.getElementById('remindersDueVal').textContent = dueCount + ' due';
+      document.getElementById('sumIncome').textContent = fmtINR(income);
+      document.getElementById('sumExpense').textContent = fmtINR(expense);
+      document.getElementById('sumAsset').textContent = fmtINR(asset);
+      document.getElementById('sumLiability').textContent = fmtINR(liability);
+
+      // Sub-category filter bar
+      const subBar = document.getElementById('subFilterBar');
+      if (currentFilter !== 'all') {
+        const savedSubs = getSubcategories()[currentFilter] || [];
+        const usedSubs = entries
+          .filter(item => item.category === currentFilter && item.subcategory)
+          .map(item => item.subcategory);
+        const allSubs = Array.from(new Set([...savedSubs, ...usedSubs]));
+        if (allSubs.length) {
+          subBar.classList.remove('hidden');
+          subBar.innerHTML =
+            `<button type="button" class="sub-chip ${currentSubFilter === 'all' ? 'active' : ''}" onclick="setSubFilter('all')">All ${escapeHtml(MAIN_CATEGORIES[currentFilter] || currentFilter)}</button>` +
+            allSubs.map(sub => {
+              const safeAttr = escapeHtml(sub).replace(/'/g, '&#39;');
+              return `<button type="button" class="sub-chip ${currentSubFilter === sub ? 'active' : ''}" data-sub="${safeAttr}" onclick="setSubFilter(this.dataset.sub)">${escapeHtml(sub)}</button>`;
+            }).join('');
+        } else {
+          subBar.classList.add('hidden');
+          subBar.innerHTML = '';
+          currentSubFilter = 'all';
+        }
+      } else {
+        subBar.classList.add('hidden');
+        subBar.innerHTML = '';
+        currentSubFilter = 'all';
+      }
+
+      const filtered = entries.filter(item => {
+        if (currentFilter !== 'all' && item.category !== currentFilter) return false;
+        if (currentFilter !== 'all' && currentSubFilter !== 'all' && item.subcategory !== currentSubFilter) return false;
+        return true;
+      });
+
+      document.getElementById('entryCountBadge').textContent = filtered.length + (filtered.length === 1 ? ' item' : ' items');
+      const listEl = document.getElementById('entryList');
+      if (!filtered.length) {
+        listEl.innerHTML = '<div style="text-align:center;color:var(--muted);padding:20px;font-size:13px;">No entries found.</div>';
+        refreshLinkedLiabilityUI();
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(item => {
+        const sign = ['income', 'asset'].includes(item.category) ? '+' : '−';
+        const settleable = ['asset', 'liability'].includes(item.category);
+        const isLiability = item.category === 'liability';
+        const origAmt = Number(item.amount) || 0;
+        const paidAmt = isLiability ? (paidMap[item.id] || 0) : 0;
+        const remAmt = isLiability ? getLiabilityRemaining(item, paidMap) : origAmt;
+        const pctPaid = (isLiability && origAmt > 0) ? Math.min(100, Math.round((paidAmt / origAmt) * 100)) : 0;
+        const linkedParent = item.linkedLiabilityId ? entryById[item.linkedLiabilityId] : null;
+        return `
+          <div class="entry-item ${item.settled ? 'settled' : ''}">
+            <div class="entry-left">
+              <div class="entry-desc">${escapeHtml(item.desc)}</div>
+              <div class="entry-meta">
+                <span class="cat-tag cat-${escapeHtml(item.category)}">${escapeHtml(MAIN_CATEGORIES[item.category] || item.category)}</span>
+                ${item.subcategory ? `<span class="subcat-tag">${escapeHtml(item.subcategory)}</span>` : ''}
+                ${linkedParent ? `<span class="linked-tag">↳ Repays: ${escapeHtml(linkedParent.desc)}</span>` : ''}
+                <span>${escapeHtml(fmtDate(item.date))}</span>
+                ${item.reminder ? `<span>⏰ ${escapeHtml(fmtDate(item.reminder))}</span>` : ''}
+                ${isLiability && paidAmt > 0 ? `<span>Orig: ${fmtINR(origAmt)} • Paid: ${fmtINR(paidAmt)} (${pctPaid}%)</span>` : ''}
+                ${item.settled ? '<span>✓ Settled</span>' : ''}
+              </div>
+              ${isLiability && paidAmt > 0 ? `<div class="repay-progress"><div class="repay-progress-fill" style="width:${pctPaid}%;"></div></div>` : ''}
+            </div>
+            <div class="entry-right">
+              <div class="entry-amt amt-${escapeHtml(item.category)}">${sign}${fmtINR(isLiability ? remAmt : origAmt)}</div>
+              ${isLiability && !item.settled && remAmt > 0 ? `<button class="btn-pay" title="Record Loan Repayment" onclick="openRepayModal('${escapeHtml(item.id)}')">Pay</button>` : ''}
+              ${settleable ? `<button class="icon-btn" title="Toggle Settled" onclick="toggleSettled('${escapeHtml(item.id)}')">${item.settled ? 'Undo' : '✓'}</button>` : ''}
+              <button class="icon-btn" title="Delete" onclick="deleteEntry('${escapeHtml(item.id)}')">🗑</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      refreshLinkedLiabilityUI();
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+    }
+
+    // Excel Backup & Restore
+    function exportExcel() {
+      const entries = getEntries();
+      if (!entries.length) return showToast('No entries to export.', 'error');
+      const rows = entries.map(e => ({
+        ID: e.id,
+        Description: e.desc,
+        Amount: e.amount,
+        Date: fmtDate(e.date),
+        Category: e.category,
+        Subcategory: e.subcategory || '',
+        Reminder: fmtDate(e.reminder),
+        Settled: e.settled ? 'Yes' : 'No',
+        LinkedLiabilityId: e.linkedLiabilityId || ''
+      }));
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'SmartAccount');
+      XLSX.writeFile(wb, 'SmartAccount_Backup.xlsx');
+    }
+
+    function importBackup(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+          const sheet = wb.Sheets[wb.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(sheet);
+          const idMap = {};
+          const imported = rows.map((r, idx) => {
+            const oldId = String(r.ID || r.id || '').trim();
+            const newId = (Date.now() + idx).toString();
+            if (oldId) idMap[oldId] = newId;
+            return normalizeEntry({
+              id: newId,
+              desc: String(r.Description || r.desc || 'Imported Entry'),
+              amount: parseFloat(r.Amount || r.amount || 0) || 0,
+              date: dmyToIso(String(r.Date || r.date || '').trim()) || todayIso(),
+              category: String(r.Category || r.category || 'expense').toLowerCase(),
+              subcategory: String(r.Subcategory || r.subcategory || '').trim(),
+              reminder: dmyToIso(String(r.Reminder || r.reminder || '').trim()),
+              settled: String(r.Settled || '').toLowerCase() === 'yes',
+              linkedLiabilityId: String(r.LinkedLiabilityId || r.linkedLiabilityId || '').trim()
+            });
+          }).map(item => {
+            if (item.linkedLiabilityId && idMap[item.linkedLiabilityId]) {
+              return { ...item, linkedLiabilityId: idMap[item.linkedLiabilityId] };
+            }
+            return { ...item, linkedLiabilityId: '' };
+          });
+          const allSubs = getSubcategories();
+          imported.forEach(item => {
+            if (item.subcategory && allSubs[item.category] && !allSubs[item.category].some(s => s.toLowerCase() === item.subcategory.toLowerCase())) {
+              allSubs[item.category].push(item.subcategory);
+            }
+          });
+          saveSubcategories(allSubs);
+          saveEntries(imported);
+          populateSubcategorySelect(document.getElementById('entryCategory').value);
+          renderApp();
+          showToast('Backup restored successfully!', 'success');
+        } catch (err) {
+          showToast('Could not read backup file.', 'error');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    // Calculator
+    function openCalc() {
+      calcExpr = '';
+      document.getElementById('calcDisplay').textContent = '0';
+      document.getElementById('calcModal').classList.remove('hidden');
+    }
+    function closeCalc() {
+      document.getElementById('calcModal').classList.add('hidden');
+    }
+    function calcInput(val) {
+      calcExpr += val;
+      document.getElementById('calcDisplay').textContent = calcExpr;
+    }
+    function calcClear() {
+      calcExpr = '';
+      document.getElementById('calcDisplay').textContent = '0';
+    }
+    function calcBack() {
+      calcExpr = calcExpr.slice(0, -1);
+      document.getElementById('calcDisplay').textContent = calcExpr || '0';
+    }
+    function calcEval() {
+      try {
+        const sanitized = calcExpr.replace(/[^0-9+\-*/.%]/g, '');
+        const res = Function('"use strict";return (' + sanitized + ')')();
+        calcExpr = String(Number.isFinite(res) ? +res.toFixed(2) : 0);
+        document.getElementById('calcDisplay').textContent = calcExpr;
+      } catch {
+        document.getElementById('calcDisplay').textContent = 'Error';
+        calcExpr = '';
+      }
+    }
+    function useCalcResult() {
+      calcEval();
+      const val = parseFloat(calcExpr);
+      if (!isNaN(val)) {
+        document.getElementById('entryAmount').value = val;
+      }
+      closeCalc();
+    }
+
+    // Init
+    (function init() {
+      const saved = lsGet(SESSION_KEY);
+      if (saved) {
+        try { startSession(JSON.parse(saved), true); } catch {}
+      }
+    })();
+  </script>
+</body>
+</html>

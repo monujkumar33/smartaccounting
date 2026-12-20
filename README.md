@@ -1,0 +1,2 @@
+# smartaccounting
+Personal Accounting Partner 
